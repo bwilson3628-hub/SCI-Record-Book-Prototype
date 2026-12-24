@@ -1,0 +1,13 @@
+@import url('https://fonts.googleapis.com/css2?family=IM+Fell+English&family=Source+Serif+4:wght@400;700&display=swap');
+@import "tailwindcss";
+body { background:#dcdccb; color:#1f2a36; font-family:'Source Serif 4',Georgia,serif; }
+h1,h2 { font-family:'IM Fell English',Georgia,serif; @apply text-3xl mb-3; }
+nav { @apply border-b-4 border-double border-[#b59a5b]; }
+input,select,textarea { @apply border-b-2 border-[#5c6650] bg-[#f3f2e6] px-2 py-1; }
+input[aria-invalid=true] { @apply border-red-800 bg-red-50; }
+button { @apply bg-[#6b2a2a] text-white px-4 py-2 disabled:opacity-40; }
+.sheet { @apply bg-[#f3f2e6] border-4 border-double border-[#5c6650] p-5 my-4; }
+.line { @apply flex justify-between items-center gap-4 border-b border-[#9fb0b8] py-2; }
+td,th { @apply border-b border-[#9fb0b8] px-2 py-1 text-left; }
+dialog { @apply m-auto w-[min(36rem,94vw)] bg-[#f3f2e6] text-[#1f2a36] border-4 border-double border-[#6b2a2a] p-5; }
+dialog::backdrop { background:rgb(31 42 54 / .65); }
