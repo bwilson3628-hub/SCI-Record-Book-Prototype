@@ -7,7 +7,7 @@ const blank = { species_id: '', harvest_date: '', country: '', outfitter: '', me
 export default function Submit() {
   const [species, setSpecies] = useState([]), [f, setF] = useState(blank), [values, setValues] = useState({});
   const [files, setFiles] = useState({}), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
-  useEffect(() => { supabase.from('sci_species').select('*, measurement_methods(*)').order('common_name').then(r => r.error ? setMsg(r.error.message) : setSpecies(r.data)); }, []);
+  useEffect(() => { supabase.from('sci_species').select('*, measurement_methods(*)').eq('closed', false).order('common_name').then(r => r.error ? setMsg(r.error.message) : setSpecies(r.data)); }, []);
   const chosen = species.find(s => s.id === Number(f.species_id));
   const bind = k => ({ value: f[k], onChange: e => { setF({ ...f, [k]: e.target.value }); if (k === 'species_id') setValues({}); } });
   async function submit(e) {
@@ -33,7 +33,7 @@ export default function Submit() {
   }
   return (<form onSubmit={submit}><h1>Digital score sheet</h1>
     <div className="grid sm:grid-cols-2 gap-3">
-      <select required {...bind('species_id')}><option value="">Choose a species</option>{species.map(s => <option key={s.id} value={s.id}>{s.common_name}</option>)}</select>
+      <select required {...bind('species_id')}><option value="">Choose a species</option>{species.map(s => <option key={s.id} value={s.id}>{s.common_name}, {s.listing} ({s.sci_id})</option>)}</select>
       <input required type="date" aria-label="Harvest date" {...bind('harvest_date')} />
       <input required placeholder="Country" {...bind('country')} />
       <input placeholder="Outfitter" {...bind('outfitter')} />

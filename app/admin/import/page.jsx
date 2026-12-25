@@ -8,19 +8,20 @@ export default function Import() {
   const [kind, setKind] = useState('species'), [rows, setRows] = useState([]), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
   const [ref, setRef] = useState({ methods: {}, species: {} });
   const loadRef = async () => {
-    const [m, s] = await Promise.all([supabase.from('measurement_methods').select('id,code'), supabase.from('sci_species').select('id,common_name')]);
-    setRef({ methods: Object.fromEntries((m.data || []).map(x => [x.code, x.id])), species: Object.fromEntries((s.data || []).map(x => [x.common_name.toLowerCase(), x.id])) });
+    const [m, s] = await Promise.all([supabase.from('measurement_methods').select('id,code'), supabase.from('sci_species').select('id,common_name,sci_id')]);
+    setRef({ methods: Object.fromEntries((m.data || []).map(x => [x.code, x.id])), species: Object.fromEntries((s.data || []).map(x => [(x.sci_id || x.common_name).toLowerCase(), x.id])) });
   };
   useEffect(() => { loadRef(); }, []);
   const cols = COLUMNS[kind];
   function problem(r) {
     if (kind === 'species') {
+      if (!r.sci_id) return 'SCI ID missing';
       if (!r.common_name) return 'Name missing';
       if (!ref.methods[r.method_code]) return 'Unknown method code';
-      if (rows.filter(x => x.common_name === r.common_name).length > 1) return 'Duplicate name';
-      return cols.filter(c => c.startsWith('min_')).every(c => isDecimal(r[c])) ? '' : 'Bad minimum';
+      if (rows.filter(x => x.sci_id === r.sci_id).length > 1) return 'Duplicate ID';
+      return cols.slice(4).every(c => isDecimal(r[c])) ? '' : 'Bad minimum';
     }
-    if (!ref.species[r.species?.toLowerCase()]) return 'Unknown species';
+    if (!ref.species[r.species?.toLowerCase()]) return 'Unknown SCI ID';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(r.harvest_date) || isNaN(Date.parse(r.harvest_date))) return 'Date must be YYYY-MM-DD';
     if (!r.country) return 'Country missing';
     if (!METHODS.includes(r.method_of_take)) return 'Bad method of take';
@@ -51,7 +52,7 @@ export default function Import() {
       return kind === 'species' ? { ...r, method_id: ref.methods[method_code] }
         : { ...r, species_id: ref.species[species.toLowerCase()], member_id: null, status: 'approved' };
     });
-    const { error } = kind === 'species' ? await supabase.from('sci_species').upsert(data, { onConflict: 'common_name' }) : await supabase.from('harvests').insert(data);
+    const { error } = kind === 'species' ? await supabase.from('sci_species').upsert(data, { onConflict: 'sci_id' }) : await supabase.from('harvests').insert(data);
     setMsg(error ? error.message : `Imported ${data.length} rows.`);
     if (!error) { setRows(rows.filter(problem)); await loadRef(); }
     setBusy(false);
