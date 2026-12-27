@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { allSpecies } from '../../../lib/species';
 import Papa from 'papaparse';
 import { supabase, METHODS } from '../../../lib/supabase';
 import { COLUMNS } from '../../../lib/columns';
@@ -8,7 +9,7 @@ export default function Import() {
   const [kind, setKind] = useState('species'), [rows, setRows] = useState([]), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
   const [ref, setRef] = useState({ methods: {}, species: {} });
   const loadRef = async () => {
-    const [m, s] = await Promise.all([supabase.from('measurement_methods').select('id,code'), supabase.from('sci_species').select('id,common_name,sci_id')]);
+    const [m, s] = await Promise.all([supabase.from('measurement_methods').select('id,code'), allSpecies('id,common_name,sci_id')]);
     setRef({ methods: Object.fromEntries((m.data || []).map(x => [x.code, x.id])), species: Object.fromEntries((s.data || []).map(x => [(x.sci_id || x.common_name).toLowerCase(), x.id])) });
   };
   useEffect(() => { loadRef(); }, []);
