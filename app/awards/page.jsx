@@ -12,10 +12,8 @@ function Status({ s, approved }) {
   return (<>
     <p className="text-xl font-bold">{s.level || 'No level yet'}{approved.level_no < s.level_no && ' (pending approval)'}</p>
     {s.level_no > approved.level_no && approved.level && <p>{approved.level} is approved.</p>}
-    {s.next && <>
-      <progress className="w-full accent-[#6b2a2a]" aria-label={`progress toward ${s.next}`} value={Math.min(s.total, s.target)} max={s.target} />
-      <p>{s.total} of {s.target} toward {s.next}</p>
-    </>}
+    <progress className={`w-full ${s.next ? 'accent-[#6b2a2a]' : 'accent-green-700'}`} aria-label={s.next ? `progress toward ${s.next}` : 'Diamond complete'} value={s.next ? Math.min(s.total, s.target) : s.target} max={s.target} />
+    <p>{s.next ? s.total : s.target} of {s.target} toward {s.next || 'Diamond'}</p>
   </>);
 }
 function Card({ a }) {
