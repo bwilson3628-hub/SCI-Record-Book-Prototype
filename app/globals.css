@@ -11,3 +11,10 @@ button { @apply bg-[#6b2a2a] text-white px-4 py-2 disabled:opacity-40; }
 td,th { @apply border-b border-[#9fb0b8] px-2 py-1 text-left; }
 dialog { @apply m-auto w-[min(36rem,94vw)] bg-[#f3f2e6] text-[#1f2a36] border-4 border-double border-[#6b2a2a] p-5; }
 dialog::backdrop { background:rgb(31 42 54 / .65); }
+main:has(.report) { max-width: 75rem; }
+@media print {
+  @page { size: landscape; margin: 1cm; }
+  nav { display: none; }
+  .report .sheet { overflow: visible; }
+  .report table { font-size: 9px; }
+}
