@@ -7,7 +7,7 @@ export default function RecordBook() {
   const [rows, setRows] = useState([]), [filter, setFilter] = useState({}), [open, setOpen] = useState(null), [msg, setMsg] = useState('Loading…');
   const dialog = useRef(null);
   useEffect(() => { supabase.rpc('record_book').then(({ data, error }) => {
-    setRows(data || []); setMsg(error ? 'Sign in to read the record book.' : data.length ? '' : 'No approved trophies yet.');
+    setRows(data || []); setMsg(error ? 'Sign in to read the record book.' : data.length ? '' : 'No scored trophies yet.');
   }); }, []);
   useEffect(() => { if (open) dialog.current.showModal(); }, [open]);
   const shown = rows.filter(r => FILTERS.every(([k]) => !filter[k] || r[k] === filter[k]));
@@ -18,7 +18,7 @@ export default function RecordBook() {
       </select>)}</div>
     <p>{msg || (!shown.length && 'No trophies match these filters.')}</p>
     <div className="sheet overflow-x-auto"><table className="w-full"><thead><tr><th>Rank</th><th>Species</th><th>Class</th><th>Hunter</th><th>Score</th><th>Sheet</th></tr></thead>
-      <tbody>{shown.map(r => <tr key={r.id}><td>{r.rank}</td><td>{r.species}</td><td>{label(r.classification)}</td><td>{r.hunter}</td><td>{r.total_score}</td>
+      <tbody>{shown.map(r => <tr key={r.id}><td>{r.rank}</td><td>{r.species}</td><td>{label(r.classification)}</td><td>{r.hunter}</td><td>{r.total_score}{r.medal && `, ${r.medal}`}{r.status === 'pending' && <strong> (Pending)</strong>}</td>
         <td><button onClick={() => setOpen(r)}>View</button></td></tr>)}</tbody></table></div>
     <dialog ref={dialog} onClose={() => setOpen(null)}>{open && <>
       <h2>{open.species}</h2>

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { supabase, METHODS } from '../lib/supabase';
 import { isDecimal } from '../lib/score';
 import ScoreSheet from '../components/ScoreSheet';
-const blank = { species_id: '', harvest_date: '', country: '', outfitter: '', method_of_take: 'rifle', classification: 'free_range', measurer_name: '', notes: '' };
+const blank = { species_id: '', harvest_date: '', country: '', outfitter: '', method_of_take: 'rifle', classification: 'free_range', measurer_number: '', notes: '', entry_type: 'scored' };
 export default function Submit() {
   const [species, setSpecies] = useState([]), [f, setF] = useState(blank), [values, setValues] = useState({});
   const [files, setFiles] = useState({}), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
@@ -13,12 +13,14 @@ export default function Submit() {
   async function submit(e) {
     e.preventDefault();
     const entries = Object.entries(values).filter(([, v]) => v !== '');
-    if (!entries.length || !entries.every(([, v]) => isDecimal(v))) return setMsg('Enter measurements as decimals with up to two places, such as 142.38.');
+    const photo = f.entry_type === 'photo';
+    if (photo && !files.field_photo_url) return setMsg('A photo entry needs a field photo.');
+    if (!photo && (!entries.length || !entries.every(([, v]) => isDecimal(v)))) return setMsg('Enter measurements as decimals with up to two places, such as 142.38.');
     setBusy(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Sign in before submitting.');
-      const row = { ...f, score_breakdown: Object.fromEntries(entries.map(([k, v]) => [k, Number(v)])) };
+      const row = { ...f, score_breakdown: photo ? {} : Object.fromEntries(entries.map(([k, v]) => [k, Number(v)])), measurer_number: f.measurer_number || null };
       for (const [col, file] of Object.entries(files)) {
         if (!file) continue;
         const path = `${user.id}/${crypto.randomUUID()}.${file.name.split('.').pop()}`;
@@ -31,7 +33,8 @@ export default function Submit() {
       setF(blank); setValues({}); setFiles({}); e.target.reset(); setMsg('Submitted for review.');
     } catch (err) { setMsg(err.message); } finally { setBusy(false); }
   }
-  return (<form onSubmit={submit}><h1>Digital score sheet</h1>
+  return (<form onSubmit={submit}><h1>Submit a trophy</h1>
+    <select aria-label="Entry type" className="mb-3" {...bind('entry_type')}><option value="scored">Scored entry</option><option value="photo">Photo entry</option></select>
     <div className="grid sm:grid-cols-2 gap-3">
       <select required {...bind('species_id')}><option value="">Choose a species</option>{species.map(s => <option key={s.id} value={s.id}>{s.common_name}, {s.listing} ({s.sci_id})</option>)}</select>
       <input required type="date" aria-label="Harvest date" {...bind('harvest_date')} />
@@ -39,12 +42,12 @@ export default function Submit() {
       <input placeholder="Outfitter" {...bind('outfitter')} />
       <select aria-label="Method of take" {...bind('method_of_take')}>{METHODS.map(m => <option key={m}>{m}</option>)}</select>
       <select aria-label="Classification" {...bind('classification')}><option value="free_range">Free-Range</option><option value="estate">Estate</option></select>
-      <input placeholder="Measurer name" {...bind('measurer_name')} />
+      <input placeholder="Measurer number (if scored)" {...bind('measurer_number')} />
       <textarea placeholder="Notes" {...bind('notes')} />
     </div>
-    {chosen && <ScoreSheet species={chosen} method={f.method_of_take} values={values} onChange={setValues} />}
-    {[['field_photo_url', 'Field photo'], ['score_sheet_scan_url', 'Score sheet scan']].map(([k, l]) =>
-      <label key={k} className="line">{l} (optional)<input type="file" accept="image/*,.pdf" onChange={e => setFiles({ ...files, [k]: e.target.files[0] })} /></label>)}
+    {chosen && f.entry_type === 'scored' && <ScoreSheet species={chosen} method={f.method_of_take} values={values} onChange={setValues} />}
+    {[['field_photo_url', 'Field photo (required for photo entries)'], ['score_sheet_scan_url', 'Score sheet scan']].map(([k, l]) =>
+      <label key={k} className="line">{l}<input type="file" accept="image/*,.pdf" onChange={e => setFiles({ ...files, [k]: e.target.files[0] })} /></label>)}
     <button className="mt-4" disabled={!chosen || busy}>Submit for review</button><p role="status">{msg}</p>
   </form>);
 }

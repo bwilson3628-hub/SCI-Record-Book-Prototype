@@ -1,7 +1,7 @@
 import { total, isDecimal } from '../lib/score';
 export default function ScoreSheet({ species, method, values, onChange }) {
   const fields = species.measurement_methods.fields;
-  const sum = total(fields, values), pre = method === 'bow' ? 'bow_' : '';
+  const sum = total(fields, values), pre = method === 'bow' || method === 'crossbow' ? 'bow_' : '';
   const levels = ['gold', 'silver', 'bronze'].map(n => [n, species[pre + n]]).filter(([, v]) => v != null);
   const met = levels.find(([, v]) => sum >= v), next = [...levels].reverse().find(([, v]) => sum < v);
   return (
