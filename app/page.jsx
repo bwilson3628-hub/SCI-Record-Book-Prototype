@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { supabase, METHODS } from '../lib/supabase';
 import { isDecimal } from '../lib/score';
+import MeasurerPicker from '../components/MeasurerPicker';
 import ScoreSheet from '../components/ScoreSheet';
 const blank = { species_id: '', harvest_date: '', country: '', outfitter: '', method_of_take: 'rifle', classification: 'free_range', measurer_number: '', notes: '', entry_type: 'scored' };
 export default function Submit() {
@@ -42,7 +43,7 @@ export default function Submit() {
       <input placeholder="Outfitter" {...bind('outfitter')} />
       <select aria-label="Method of take" {...bind('method_of_take')}>{METHODS.map(m => <option key={m}>{m}</option>)}</select>
       <select aria-label="Classification" {...bind('classification')}><option value="free_range">Free-Range</option><option value="estate">Estate</option></select>
-      <input placeholder="Measurer number (if scored)" {...bind('measurer_number')} />
+      <MeasurerPicker value={f.measurer_number} onChange={v => setF(old => ({ ...old, measurer_number: v }))} />
       <textarea placeholder="Notes" {...bind('notes')} />
     </div>
     {chosen && f.entry_type === 'scored' && <ScoreSheet species={chosen} method={f.method_of_take} values={values} onChange={setValues} />}

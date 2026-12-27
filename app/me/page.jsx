@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { isDecimal } from '../../lib/score';
+import MeasurerPicker from '../../components/MeasurerPicker';
 import ScoreSheet from '../../components/ScoreSheet';
 export default function Me() {
   const [p, setP] = useState({ name: '', address: '', phone: '', email: '' }), [rows, setRows] = useState([]);
@@ -31,6 +32,6 @@ export default function Me() {
       {h.entry_type === 'photo' && h.status !== 'rejected' && h.score_status !== 'pending' && !h.sci_species.photo_only &&
         <button onClick={() => { setOpen(h); setValues({}); setNum(''); }}>Add score</button>}</div>)}
     {open && <><ScoreSheet species={open.sci_species} method={open.method_of_take} values={values} onChange={setValues} />
-      <input placeholder="Measurer number" value={num} onChange={e => setNum(e.target.value)} /> <button onClick={send}>Send score</button></>}
+      <MeasurerPicker value={num} onChange={setNum} /> <button onClick={send}>Send score</button></>}
   </div>);
 }
