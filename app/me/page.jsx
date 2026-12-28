@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import { isDecimal } from '../../lib/score';
+import { isScore, parse } from '../../lib/score';
 import MeasurerPicker from '../../components/MeasurerPicker';
 import ScoreSheet from '../../components/ScoreSheet';
 export default function Me() {
@@ -20,8 +20,8 @@ export default function Me() {
   const save = async () => { const { error } = await supabase.rpc('save_profile', { p_name: p.name, p_address: p.address, p_phone: p.phone, p_email: p.email }); setMsg(error?.message || 'Profile saved.'); };
   async function send() {
     const e = Object.entries(values).filter(([, v]) => v !== '');
-    if (!e.length || !e.every(([, v]) => isDecimal(v))) return setMsg('Enter valid measurements.');
-    const { error } = await supabase.rpc('add_score', { p_id: open.id, p_score: Object.fromEntries(e.map(([k, v]) => [k, Number(v)])), p_measurer: num });
+    if (!e.length || !e.every(([, v]) => isScore(v, open.sci_species.score_format))) return setMsg('Enter valid measurements.');
+    const { error } = await supabase.rpc('add_score', { p_id: open.id, p_score: Object.fromEntries(e.map(([k, v]) => [k, parse(v, open.sci_species.score_format)])), p_measurer: num });
     if (error) return setMsg(error.message);
     setOpen(null); setMsg('Score sent for approval.'); load();
   }

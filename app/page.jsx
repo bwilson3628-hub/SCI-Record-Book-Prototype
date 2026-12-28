@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { supabase, METHODS } from '../lib/supabase';
-import { isDecimal } from '../lib/score';
+import { isScore, parse, EXAMPLE } from '../lib/score';
 import MeasurerPicker from '../components/MeasurerPicker';
 import { allSpecies } from '../lib/species';
 import ScoreSheet from '../components/ScoreSheet';
@@ -18,12 +18,12 @@ export default function Submit() {
     const entries = Object.entries(values).filter(([, v]) => v !== '');
     const photo = entryType === 'photo';
     if (photo && !files.field_photo_url) return setMsg('A photo entry needs a field photo.');
-    if (!photo && (!entries.length || !entries.every(([, v]) => isDecimal(v)))) return setMsg('Enter measurements as decimals with up to two places, such as 142.38.');
+    if (!photo && (!entries.length || !entries.every(([, v]) => isScore(v, chosen.score_format)))) return setMsg(`Enter measurements as fractions, such as ${EXAMPLE[chosen.score_format || '8']}.`);
     setBusy(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Sign in before submitting.');
-      const row = { ...f, entry_type: entryType, score_breakdown: photo ? {} : Object.fromEntries(entries.map(([k, v]) => [k, Number(v)])), measurer_number: f.measurer_number || null };
+      const row = { ...f, entry_type: entryType, score_breakdown: photo ? {} : Object.fromEntries(entries.map(([k, v]) => [k, parse(v, chosen.score_format)])), measurer_number: f.measurer_number || null };
       for (const [col, file] of Object.entries(files)) {
         if (!file) continue;
         const path = `${user.id}/${crypto.randomUUID()}.${file.name.split('.').pop()}`;

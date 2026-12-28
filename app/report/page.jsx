@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { fmt } from '../../lib/score';
 import { supabase } from '../../lib/supabase';
 const MOK = { rifle: 'R', muzzleloader: 'M', crossbow: 'C', airgun: 'A', shotgun: 'S', bow: 'B', handgun: 'H' };
 const date = d => d.split('-').slice(1).concat(d.slice(0, 4)).join('/');
@@ -10,7 +11,7 @@ function Table({ title, rows, book }) {
     <table className="w-full text-sm"><thead><tr>{[...HEAD, ...(book ? BOOK : [])].map(h => <th key={h} className="text-left px-1">{h}</th>)}</tr></thead>
       <tbody>{rows.map(h => <tr key={h.id} className="align-top">
         {[h.record_no, h.sci_species.sci_id, h.species_label || h.sci_species.common_name, date(h.harvest_date), h.place || h.country, MOK[h.method_of_take],
-          ...(book ? [h.score_text || h.total_score, h.rank_current, h.rank_entry, h.method_rank_current, h.method_rank_entry, h.medal?.[0].toUpperCase()] : [])]
+          ...(book ? [fmt(h.total_score, h.sci_species.score_format), h.rank_current, h.rank_entry, h.method_rank_current, h.method_rank_entry, h.medal?.[0].toUpperCase()] : [])]
           .map((v, i) => <td key={i} className="px-1">{v}{i === 2 && h.status === 'pending' && <strong> (Pending)</strong>}</td>)}
       </tr>)}</tbody></table>
     <p>Total entries listed = {rows.length}</p></section>);
@@ -24,7 +25,7 @@ export default function Report() {
       setRows([]); setMsg('Loading…');
       const id = who || (await supabase.auth.getUser()).data.user?.id;
       if (!id) { if (live) setMsg('Sign in to see your report.'); return; }
-      const { data, error } = await supabase.from('harvests').select('*, sci_species(sci_id, common_name)').eq('member_id', id)
+      const { data, error } = await supabase.from('harvests').select('*, sci_species(sci_id, common_name, score_format)').eq('member_id', id)
         .neq('status', 'rejected').order('report_order').order('harvest_date');
       if (live) { setRows(data || []); setMsg(error ? error.message : ''); }
     })();

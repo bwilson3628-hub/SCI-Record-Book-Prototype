@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
-import { isDecimal } from '../../../lib/score';
+import { isScore, parse, asText } from '../../../lib/score';
 import ScoreSheet from '../../../components/ScoreSheet';
 export default function Review() {
   const [rows, setRows] = useState([]), [open, setOpen] = useState(null), [values, setValues] = useState({});
@@ -15,15 +15,15 @@ export default function Review() {
   };
   useEffect(() => { load(); }, []);
   async function pick(h) {
-    setOpen(h); setValues(h.status === 'pending' ? h.score_breakdown : h.pending_score); setNotes(''); setLinks([]); setMsg('');
+    setOpen(h); setValues(asText(h.status === 'pending' ? h.score_breakdown : h.pending_score, h.sci_species.score_format)); setNotes(''); setLinks([]); setMsg('');
     const paths = [h.field_photo_url, h.score_sheet_scan_url].filter(Boolean);
     if (paths.length) { const { data } = await supabase.storage.from('harvest-files').createSignedUrls(paths, 3600); setLinks(data || []); }
   }
   async function decide(status) {
-    if (!Object.values(values).every(isDecimal)) return setMsg('Fix the highlighted measurements first.');
+    if (!Object.values(values).every(v => isScore(v, open.sci_species.score_format))) return setMsg('Fix the highlighted measurements first.');
     if (status === 'rejected' && !notes.trim()) return setMsg('Add a note explaining the rejection.');
     const { data: { user } } = await supabase.auth.getUser();
-    const score_breakdown = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '').map(([k, v]) => [k, Number(v)]));
+    const score_breakdown = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '').map(([k, v]) => [k, parse(v, open.sci_species.score_format)]));
     if (open.status !== 'pending') {
       const { error } = await supabase.rpc('review_score', { p_id: open.id, p_ok: status === 'approved', p_score: score_breakdown, p_note: notes });
       if (error) return setMsg(error.message);

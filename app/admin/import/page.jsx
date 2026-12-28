@@ -4,30 +4,32 @@ import { allSpecies } from '../../../lib/species';
 import Papa from 'papaparse';
 import { supabase, METHODS } from '../../../lib/supabase';
 import { COLUMNS } from '../../../lib/columns';
-import { isDecimal } from '../../../lib/score';
+import { isScore, parse } from '../../../lib/score';
 export default function Import() {
   const [kind, setKind] = useState('species'), [rows, setRows] = useState([]), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
-  const [ref, setRef] = useState({ methods: {}, species: {} });
+  const [ref, setRef] = useState({ methods: {}, species: {}, formats: {} });
   const loadRef = async () => {
-    const [m, s] = await Promise.all([supabase.from('measurement_methods').select('id,code'), allSpecies('id,common_name,sci_id')]);
-    setRef({ methods: Object.fromEntries((m.data || []).map(x => [x.code, x.id])), species: Object.fromEntries((s.data || []).map(x => [(x.sci_id || x.common_name).toLowerCase(), x.id])) });
+    const [m, s] = await Promise.all([supabase.from('measurement_methods').select('id,code'), allSpecies('id,common_name,sci_id,score_format')]);
+    setRef({ methods: Object.fromEntries((m.data || []).map(x => [x.code, x.id])), species: Object.fromEntries((s.data || []).map(x => [(x.sci_id || x.common_name).toLowerCase(), x.id])), formats: Object.fromEntries((s.data || []).map(x => [(x.sci_id || x.common_name).toLowerCase(), x.score_format])) });
   };
   useEffect(() => { loadRef(); }, []);
   const cols = COLUMNS[kind];
+  const formatOf = r => kind === 'harvests' ? ref.formats[r.species?.toLowerCase()] || '8'
+    : ref.formats[r.sci_id?.toLowerCase()] || (/crocodile|alligator|caiman|gharial/i.test(r.common_name) ? 'ft' : '16');
   function problem(r) {
     if (kind === 'species') {
       if (!r.sci_id) return 'SCI ID missing';
       if (!r.common_name) return 'Name missing';
       if (!ref.methods[r.method_code]) return 'Unknown method code';
       if (rows.filter(x => x.sci_id === r.sci_id).length > 1) return 'Duplicate ID';
-      return cols.slice(4).every(c => isDecimal(r[c])) ? '' : 'Bad minimum';
+      return cols.slice(4).every(c => isScore(r[c], formatOf(r))) ? '' : 'Bad minimum';
     }
     if (!ref.species[r.species?.toLowerCase()]) return 'Unknown SCI ID';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(r.harvest_date) || isNaN(Date.parse(r.harvest_date))) return 'Date must be YYYY-MM-DD';
     if (!r.country) return 'Country missing';
     if (!METHODS.includes(r.method_of_take)) return 'Bad method of take';
     if (!['free_range', 'estate'].includes(r.classification)) return 'Bad classification';
-    return r.total_score && isDecimal(r.total_score) ? '' : 'Bad score';
+    return r.total_score && isScore(r.total_score, formatOf(r)) ? '' : 'Bad score';
   }
   const good = rows.filter(r => !problem(r));
   async function read(file) {
@@ -48,8 +50,10 @@ export default function Import() {
   }
   async function commit() {
     setBusy(true);
-    const data = good.map(({ method_code, species, ...r }) => {
-      Object.keys(r).forEach(k => { if (r[k] === '') r[k] = null; });
+    const scores = kind === 'species' ? cols.slice(4) : ['total_score'];
+    const data = good.map(row => {
+      const { method_code, species, ...r } = row, format = formatOf(row);
+      Object.keys(r).forEach(k => { if (r[k] === '') r[k] = null; else if (scores.includes(k)) r[k] = parse(r[k], format); });
       return kind === 'species' ? { ...r, method_id: ref.methods[method_code] }
         : { ...r, species_id: ref.species[species.toLowerCase()], member_id: null, status: 'approved' };
     });
