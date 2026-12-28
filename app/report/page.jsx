@@ -17,14 +17,15 @@ function Table({ title, rows, book }) {
     <p>Total entries listed = {rows.length}</p></section>);
 }
 export default function Report() {
-  const [rows, setRows] = useState([]), [people, setPeople] = useState([]), [who, setWho] = useState(''), [msg, setMsg] = useState('Loading…');
+  const [rows, setRows] = useState([]), [people, setPeople] = useState([]), [who, setWho] = useState(''), [msg, setMsg] = useState('Loading…'), [sciId, setSciId] = useState('');
   useEffect(() => { supabase.from('profiles').select('id, full_name').order('full_name').then(r => setPeople(r.data || [])); }, []);
   useEffect(() => {
     let live = true;
     (async () => {
-      setRows([]); setMsg('Loading…');
+      setRows([]); setSciId(''); setMsg('Loading…');
       const id = who || (await supabase.auth.getUser()).data.user?.id;
       if (!id) { if (live) setMsg('Sign in to see your report.'); return; }
+      supabase.from('member_contacts').select('sci_id').eq('id', id).maybeSingle().then(r => { if (live) setSciId(r.data?.sci_id || ''); });
       const { data, error } = await supabase.from('harvests').select('*, sci_species(sci_id, common_name, score_format)').eq('member_id', id)
         .neq('status', 'rejected').order('report_order').order('harvest_date');
       if (live) { setRows(data || []); setMsg(error ? error.message : ''); }
@@ -33,6 +34,7 @@ export default function Report() {
   }, [who]);
   const name = people.find(p => p.id === who)?.full_name;
   return (<div className="report"><h1>Species Summary{name && `: ${name}`}</h1>
+    {sciId && <p>SCI ID: {sciId}</p>}
     <div className="flex flex-wrap gap-2 print:hidden">
       {people.length > 1 && <select aria-label="Member" value={who} onChange={e => setWho(e.target.value)}>
         <option value="">My report</option>{people.map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select>}

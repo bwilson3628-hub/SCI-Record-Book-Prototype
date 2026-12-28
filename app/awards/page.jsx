@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-const TYPES = ['Inner Circle', 'Continental', 'Milestone', 'Game birds'];
+import { cumulative } from '../../lib/cumulative';
+const TYPES = ['Inner Circle', 'Continental', 'Milestone', 'Game birds', 'Cumulative'];
 function Status({ s, approved }) {
   if (!('level' in s)) {
     return (<>
@@ -29,17 +30,33 @@ function Card({ a }) {
       <div key={k} className="line"><span>{i.label}</span><span>{i.cap > 1 ? i.n || '' : i.n ? '✓' : ''}</span></div>)}</details>
   </section>);
 }
+function Cumulative({ rows }) {
+  const [inner, miles, conts] = rows;
+  const now = cumulative(inner, miles, conts, 'standing'), ok = cumulative(inner, miles, conts, 'approved');
+  return (<>
+    <p>Counting toward cumulative awards: {now.circles} Inner Circles and {now.miles} milestones{now.subs > 0 && ` (${now.subs} from Continental Awards)`}.</p>
+    {now.awards.map((a, i) => <section key={a.name} className="sheet"><h2>{a.name}</h2>
+      <p className="text-xl font-bold">{a.met ? (ok.awards[i].met ? 'Earned' : 'Met, pending approval') : 'Not yet earned'}</p>
+      {a.reqs.map(r => <div key={r.label} className="line"><span>{r.label}</span><span>{r.have >= r.need ? '✓ ' : ''}{r.have} of {r.need}</span></div>)}
+    </section>)}
+  </>);
+}
 export default function Awards() {
   const [rows, setRows] = useState([]), [people, setPeople] = useState([]), [who, setWho] = useState('');
   const [cat, setCat] = useState(TYPES[0]), [msg, setMsg] = useState('Loading…');
+  const [shown, setShown] = useState('');
   const latest = useRef(0);
   useEffect(() => { supabase.from('profiles').select('id, full_name').order('full_name').then(r => setPeople(r.data || [])); }, []);
   useEffect(() => {
     const call = ++latest.current;
     setRows([]); setMsg('Loading…');
-    supabase.rpc('award_standing', { p_member: who || null, p_category: cat }).then(({ data, error }) => {
+    const load = c => supabase.rpc('award_standing', { p_member: who || null, p_category: c });
+    // cumulative awards are worked out from the other three groups, loaded one request each
+    const request = cat === 'Cumulative' ? Promise.all(['Inner Circle', 'Milestone', 'Continental'].map(load))
+      .then(all => ({ data: all.map(r => r.data || []), error: all.find(r => r.error)?.error })) : load(cat);
+    request.then(({ data, error }) => {
       if (call !== latest.current) return;
-      setRows(data || []); setMsg(error ? error.message : '');
+      setRows(error ? [] : data || []); setShown(cat); setMsg(error ? error.message : '');
     });
   }, [who, cat]);
   return (<div><h1>World Hunting Awards</h1>
@@ -49,6 +66,6 @@ export default function Awards() {
         <option value="">My standing</option>{people.map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select>}
     </div>
     <p role="status">{msg}</p>
-    {rows.map(a => <Card key={a.id} a={a} />)}
+    {cat === shown && rows.length > 0 && (cat === 'Cumulative' ? <Cumulative rows={rows} /> : rows.map(a => <Card key={a.id} a={a} />))}
   </div>);
 }
