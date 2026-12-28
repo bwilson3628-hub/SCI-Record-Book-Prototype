@@ -38,7 +38,7 @@ export default function Review() {
     {!rows.length && <p>Nothing is waiting for review.</p>}
     {rows.map(h => <button key={h.id} className="block w-full text-left mb-1" onClick={() => pick(h)}>{h.sci_species.common_name}, {h.sci_species.continent}, {h.status === 'pending' ? `${h.entry_type} entry` : 'added score'}, {h.harvest_date}</button>)}
     {open && <>
-      <dl className="sheet">{['country', 'outfitter', 'method_of_take', 'classification', 'measurer_name', 'notes'].map(k =>
+      <dl className="sheet">{['place_taken', 'country', 'locality', 'outfitter', 'method_of_take', 'classification', 'measurer_name', 'notes'].map(k =>
         <div key={k} className="line"><dt>{k.replaceAll('_', ' ')}</dt><dd>{open[k]}</dd></div>)}</dl>
       {links.map(l => <p key={l.path}><a className="underline" href={l.signedUrl} target="_blank">Open attachment</a>{!l.path.endsWith('.pdf') && <img src={l.signedUrl} alt="Submitted attachment" />}</p>)}
       {Object.keys(values).length > 0 && <ScoreSheet species={open.sci_species} method={open.method_of_take} values={values} onChange={setValues} />}
