@@ -17,6 +17,7 @@ export default function Plan({ goals }) {
   const names = ready.map(g => g.tiered ? `${g.name}, ${LEVELS[g.level - 1]}` : g.name);
   const skip = s => setExcluded(new Map(excluded).set(s.id, full(s)));
   const country = s => [...new Set(ready.flatMap(g => g.lines).filter(l => l.countries && l.species.some(x => x.id === s.id)).flatMap(l => l.countries))];
+  const number = p => result.items.findIndex(i => i.pick.id === p.id) + 1;
   if (!result) return <p role="status">Working out the shortest list…</p>;
   return (<>
     <section className="sheet"><h2>Shortest list for both goals</h2>
@@ -25,6 +26,12 @@ export default function Plan({ goals }) {
         : <p className="text-xl font-bold">These goals cannot be met with the species left. {excluded.size > 0 && 'Restore some of the crossed-off species.'}</p>}
       <p className="text-sm">Assumes each new animal is free range. Entries still pending approval are counted.</p>
     </section>
+    {result.filled?.map((spots, g) => spots?.length > 0 && (
+      <section key={g} className="sheet"><h3 className="font-bold">How {names[g]} is met</h3>
+        <ul>{spots.map(s => <li key={s.label} className="border-b border-dotted border-[#5c6650] py-1">
+          <strong>{s.label}{s.open > 1 && ` (${s.open})`}:</strong> {s.by.map(x => x.held ? `your ${x.held} (substitute)`
+            : `${number(x.pick)}. ${x.pick.name}${x.substitute ? ' (substitute)' : ''}`).join(', ')}</li>)}</ul>
+      </section>))}
     {result.items?.map(({ pick, counts, choices }, i) => (
       <section key={pick.id} className="sheet">
         <h3 className="font-bold">{i + 1}. {full(pick)}</h3>
