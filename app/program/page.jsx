@@ -1,6 +1,8 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import Plan from '../../components/Plan';
+import { canPlan } from '../../lib/planner';
 const LEVELS = ['Copper', 'Bronze', 'Silver', 'Gold', 'Diamond'];
 const date = d => d?.split('-').slice(1).concat(d.slice(0, 4)).join('/');
 
@@ -56,14 +58,31 @@ export default function Program() {
   const [awards, setAwards] = useState([]), [people, setPeople] = useState([]), [who, setWho] = useState('');
   const [id, setId] = useState(''), [level, setLevel] = useState(0), [bow, setBow] = useState(false), [missingOnly, setMissing] = useState(false);
   const [result, setResult] = useState(null), [msg, setMsg] = useState('');
+  const [id2, setId2] = useState(''), [level2, setLevel2] = useState(0), [second, setSecond] = useState(null);
   const latest = useRef(0);
   useEffect(() => {
-    supabase.from('awards').select('id, name, category, levels, bow_target').neq('category', 'Game birds').order('name')
+    supabase.from('awards').select('id, name, category, levels, bow_target, rules').neq('category', 'Game birds').order('name')
       .then(r => { setAwards(r.data || []); if (r.error) setMsg(r.error.message); });
     supabase.from('profiles').select('id, full_name').order('full_name').then(r => setPeople(r.data || []));
   }, []);
   const award = awards.find(a => String(a.id) === id);
-  const useBow = bow && award?.bow_target != null;
+  const award2 = awards.find(a => String(a.id) === id2);
+  const plannable = award && canPlan(award.rules);
+  const bowAllowed = award?.bow_target != null && (!award2 || award2.bow_target != null);
+  const useBow = bow && bowAllowed;
+  const key2 = `${id2}|${who}|${useBow}`;
+  useEffect(() => {
+    let live = true;
+    setSecond(null);
+    if (!id2) return;
+    supabase.rpc('program_listing', { p_award: Number(id2), p_member: who || null, p_bow: useBow }).then(({ data, error }) => {
+      if (!live) return;
+      if (error) return setMsg(error.message);
+      setSecond({ key: key2, data });
+      setLevel2(old => old || Math.min((data.count.level_no || 0) + 1, 5));
+    });
+    return () => { live = false; };
+  }, [key2]);
   const key = `${id}|${who}|${useBow}`;
   useEffect(() => {
     const call = ++latest.current;
@@ -79,22 +98,33 @@ export default function Program() {
     });
   }, [key]);
   const name = people.find(p => p.id === who)?.full_name;
+  const goals = useMemo(() => plannable && result?.key === key && second?.key === key2 && second.data.lines.length
+    ? [{ data: result.data, level: level || 1, bow: useBow }, { data: second.data, level: level2 || 1, bow: useBow }] : null,
+    [plannable, result, second, key, key2, level, level2, useBow]);
   return (<div className="report"><h1>Single Program Listing{name && `: ${name}`}</h1>
     <div className="flex flex-wrap gap-2 print:hidden">
-      <select aria-label="Program" value={id} onChange={e => { setId(e.target.value); setLevel(0); }}>
+      <select aria-label="Program" value={id} onChange={e => { setId(e.target.value); setLevel(0); setId2(''); setLevel2(0); }}>
         <option value="">Choose a program</option>
         {['Inner Circle', 'Milestone', 'Continental'].map(c => <optgroup key={c} label={c}>
           {awards.filter(a => a.category === c).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</optgroup>)}
       </select>
       {award?.levels && <select aria-label="Level to achieve" value={level || 1} onChange={e => setLevel(Number(e.target.value))}>
         {LEVELS.map((l, i) => <option key={l} value={i + 1}>{l}</option>)}</select>}
+      {plannable && <select aria-label="Second goal" value={id2} onChange={e => { setId2(e.target.value); setLevel2(0); }}>
+        <option value="">Add a second goal (optional)</option>
+        {['Inner Circle', 'Milestone', 'Continental'].map(c => <optgroup key={c} label={c}>
+          {awards.filter(a => a.category === c && canPlan(a.rules) && String(a.id) !== id).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</optgroup>)}
+      </select>}
+      {award2?.levels && <select aria-label="Second goal level" value={level2 || 1} onChange={e => setLevel2(Number(e.target.value))}>
+        {LEVELS.map((l, i) => <option key={l} value={i + 1}>{l}</option>)}</select>}
       {people.length > 1 && <select aria-label="Member" value={who} onChange={e => { setWho(e.target.value); setLevel(0); }}>
         <option value="">My listing</option>{people.map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select>}
-      {award?.bow_target != null && <label><input type="checkbox" checked={bow} onChange={e => setBow(e.target.checked)} /> Bow only</label>}
+      {bowAllowed && <label><input type="checkbox" checked={bow} onChange={e => setBow(e.target.checked)} /> Bow only</label>}
       <label><input type="checkbox" checked={missingOnly} onChange={e => setMissing(e.target.checked)} /> Show only what is still needed</label>
       <button onClick={() => window.print()} disabled={!result}>Print</button>
     </div>
     <p role="status">{msg}</p>
-    {result?.key === key && <Listing data={result.data} level={level || 1} bow={useBow} missingOnly={missingOnly} />}
+    {goals && <Plan key={`${key}|${key2}`} goals={goals} />}
+    {!id2 && result?.key === key && <Listing data={result.data} level={level || 1} bow={useBow} missingOnly={missingOnly} />}
   </div>);
 }
