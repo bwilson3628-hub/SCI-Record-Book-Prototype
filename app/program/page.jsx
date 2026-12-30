@@ -3,6 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import Plan from '../../components/Plan';
 import { canPlan } from '../../lib/planner';
+import CumulativePlan from '../../components/CumulativePlan';
+import { cumulative } from '../../lib/cumulative';
+const CUMULATIVE = cumulative([], [], [], 'standing').awards.map(a => a.name);
 const LEVELS = ['Copper', 'Bronze', 'Silver', 'Gold', 'Diamond'];
 const date = d => d?.split('-').slice(1).concat(d.slice(0, 4)).join('/');
 
@@ -83,11 +86,12 @@ export default function Program() {
     });
     return () => { live = false; };
   }, [key2]);
+  const cum = id.startsWith('cum:') ? id.slice(4) : '';
   const key = `${id}|${who}|${useBow}`;
   useEffect(() => {
     const call = ++latest.current;
     setResult(null); setMsg('');
-    if (!id) return;
+    if (!id || id.startsWith('cum:')) return;
     setMsg('Loading…');
     supabase.rpc('program_listing', { p_award: Number(id), p_member: who || null, p_bow: useBow }).then(({ data, error }) => {
       if (call !== latest.current) return;
@@ -107,6 +111,7 @@ export default function Program() {
         <option value="">Choose a program</option>
         {['Inner Circle', 'Milestone', 'Continental'].map(c => <optgroup key={c} label={c}>
           {awards.filter(a => a.category === c).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</optgroup>)}
+        <optgroup label="Cumulative">{CUMULATIVE.map(n => <option key={n} value={`cum:${n}`}>{n}</option>)}</optgroup>
       </select>
       {award?.levels && <select aria-label="Level to achieve" value={level || 1} onChange={e => setLevel(Number(e.target.value))}>
         {LEVELS.map((l, i) => <option key={l} value={i + 1}>{l}</option>)}</select>}
@@ -120,10 +125,11 @@ export default function Program() {
       {people.length > 1 && <select aria-label="Member" value={who} onChange={e => { setWho(e.target.value); setLevel(0); }}>
         <option value="">My listing</option>{people.map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select>}
       {bowAllowed && <label><input type="checkbox" checked={bow} onChange={e => setBow(e.target.checked)} /> Bow only</label>}
-      <label><input type="checkbox" checked={missingOnly} onChange={e => setMissing(e.target.checked)} /> Show only what is still needed</label>
-      <button onClick={() => window.print()} disabled={!result}>Print</button>
+      {!cum && <label><input type="checkbox" checked={missingOnly} onChange={e => setMissing(e.target.checked)} /> Show only what is still needed</label>}
+      <button onClick={() => window.print()} disabled={!result && !cum}>Print</button>
     </div>
     <p role="status">{msg}</p>
+    {cum && <CumulativePlan key={`${cum}|${who}`} goal={cum} who={who} awards={awards} />}
     {goals && <Plan key={`${key}|${key2}`} goals={goals} />}
     {!id2 && result?.key === key && <Listing data={result.data} level={level || 1} bow={useBow} missingOnly={missingOnly} />}
   </div>);
