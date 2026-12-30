@@ -5,6 +5,7 @@ import Plan from '../../components/Plan';
 import { canPlan } from '../../lib/planner';
 import CumulativePlan from '../../components/CumulativePlan';
 import { cumulative } from '../../lib/cumulative';
+import Earned from '../../components/Earned';
 const CUMULATIVE = cumulative([], [], [], 'standing').awards.map(a => a.name);
 const LEVELS = ['Copper', 'Bronze', 'Silver', 'Gold', 'Diamond'];
 const date = d => d?.split('-').slice(1).concat(d.slice(0, 4)).join('/');
@@ -91,7 +92,7 @@ export default function Program() {
   useEffect(() => {
     const call = ++latest.current;
     setResult(null); setMsg('');
-    if (!id || id.startsWith('cum:')) return;
+    if (!id || id === 'earned' || id.startsWith('cum:')) return;
     setMsg('Loading…');
     supabase.rpc('program_listing', { p_award: Number(id), p_member: who || null, p_bow: useBow }).then(({ data, error }) => {
       if (call !== latest.current) return;
@@ -109,6 +110,7 @@ export default function Program() {
     <div className="flex flex-wrap gap-2 print:hidden">
       <select aria-label="Program" value={id} onChange={e => { setId(e.target.value); setLevel(0); setId2(''); setLevel2(0); }}>
         <option value="">Choose a program</option>
+        <option value="earned">Awards already earned</option>
         {['Inner Circle', 'Milestone', 'Continental'].map(c => <optgroup key={c} label={c}>
           {awards.filter(a => a.category === c).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</optgroup>)}
         <optgroup label="Cumulative">{CUMULATIVE.map(n => <option key={n} value={`cum:${n}`}>{n}</option>)}</optgroup>
@@ -125,10 +127,11 @@ export default function Program() {
       {people.length > 1 && <select aria-label="Member" value={who} onChange={e => { setWho(e.target.value); setLevel(0); }}>
         <option value="">My listing</option>{people.map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select>}
       {bowAllowed && <label><input type="checkbox" checked={bow} onChange={e => setBow(e.target.checked)} /> Bow only</label>}
-      {!cum && <label><input type="checkbox" checked={missingOnly} onChange={e => setMissing(e.target.checked)} /> Show only what is still needed</label>}
-      <button onClick={() => window.print()} disabled={!result && !cum}>Print</button>
+      {!cum && id !== 'earned' && <label><input type="checkbox" checked={missingOnly} onChange={e => setMissing(e.target.checked)} /> Show only what is still needed</label>}
+      <button onClick={() => window.print()} disabled={!result && !cum && id !== 'earned'}>Print</button>
     </div>
     <p role="status">{msg}</p>
+    {id === 'earned' && <Earned key={who} who={who} />}
     {cum && <CumulativePlan key={`${cum}|${who}`} goal={cum} who={who} awards={awards} />}
     {goals && <Plan key={`${key}|${key2}`} goals={goals} />}
     {!id2 && result?.key === key && <Listing data={result.data} level={level || 1} bow={useBow} missingOnly={missingOnly} />}
