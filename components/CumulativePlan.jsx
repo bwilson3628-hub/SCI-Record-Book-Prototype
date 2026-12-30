@@ -2,11 +2,11 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { planCumulative, setup, evaluate } from '../lib/cumulative-plan';
-const full = s => `${s.name}${s.listing && ` (${s.listing})`}`;
+import { useChoices, Choices, CrossedOff, full } from './Choices';
 
 export default function CumulativePlan({ goal, awards, who }) {
   const [listings, setListings] = useState(null), [msg, setMsg] = useState('Reading your records…');
-  const [excluded, setExcluded] = useState(new Map()), [result, setResult] = useState(null);
+  const hold = useChoices(), { kept, excluded } = hold, [result, setResult] = useState(null);
   const ids = awards.map(a => a.id).join();
   useEffect(() => {
     let live = true;
@@ -29,13 +29,12 @@ export default function CumulativePlan({ goal, awards, who }) {
   useEffect(() => {
     if (!listings) return;
     setResult(null); setMsg('Working out a short list…');
-    const wait = setTimeout(() => { setResult(planCumulative(listings, goal, new Set(excluded.keys()))); setMsg(''); }, 50);
+    const wait = setTimeout(() => { setResult(planCumulative(listings, goal, new Set(excluded.keys()), [...kept.values()])); setMsg(''); }, 50);
     return () => clearTimeout(wait);
-  }, [listings, goal, excluded]);
+  }, [listings, goal, excluded, kept]);
   if (!result) return <p role="status">{msg}</p>;
   const w = setup(listings);
   const now = evaluate(w, new Map(w.awards.map(a => [a.name, a.held]))).awards.find(a => a.name === goal);
-  const skip = s => setExcluded(new Map(excluded).set(s.id, full(s)));
   const country = s => [...new Set(listings.flatMap(l => l.lines).filter(l => l.countries && l.species.some(x => x.id === s.id)).flatMap(l => l.countries))];
   return (<>
     <section className="sheet"><h2>{goal}</h2>
@@ -50,13 +49,8 @@ export default function CumulativePlan({ goal, awards, who }) {
       <section key={pick.id} className="sheet">
         <h3 className="font-bold">{i + 1}. {full(pick)}</h3>
         <p className="text-sm">Counts toward {counts.join(', ') || 'the total species count'}{country(pick).length > 0 && `. Must be taken in: ${country(pick).join(', ')}`}</p>
-        {choices.length > 1 ? <details><summary>Or any one of {choices.length - 1} others</summary>
-          <ul>{choices.map(s => <li key={s.id} className="flex justify-between gap-2 border-b border-dotted border-[#5c6650] py-1">
-            <span>{full(s)}</span><button className="print:hidden" onClick={() => skip(s)}>Cross off</button></li>)}</ul></details>
-          : <button className="print:hidden" onClick={() => skip(pick)}>Cross off</button>}
+        <Choices pick={pick} choices={choices} hold={hold} />
       </section>))}
-    {excluded.size > 0 && <section className="sheet print:hidden"><h3 className="font-bold">Crossed off</h3>
-      <ul>{[...excluded].map(([id, name]) => <li key={id} className="flex justify-between gap-2 py-1"><span>{name}</span>
-        <button onClick={() => { const m = new Map(excluded); m.delete(id); setExcluded(m); }}>Restore</button></li>)}</ul></section>}
+    <CrossedOff hold={hold} />
   </>);
 }

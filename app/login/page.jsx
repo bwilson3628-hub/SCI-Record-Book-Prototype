@@ -24,13 +24,14 @@ export default function Login() {
     setPassword(''); setNext(''); setAgain(''); setNote(''); setMsg('');
   }
   if (user === undefined) return <p>Loading…</p>;
-  if (!user) return (<div className="sheet grid gap-3"><h1>Your account</h1>
+  // a form, so that pressing Enter in any box signs in
+  if (!user) return (<form className="sheet grid gap-3" onSubmit={e => { e.preventDefault(); run(() => supabase.auth.signInWithPassword({ email, password })); }}><h1>Your account</h1>
     <input placeholder="Name shown in the record book (new accounts)" value={name} onChange={e => setName(e.target.value)} />
     <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} />
     <input type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} />
-    <button onClick={() => run(() => supabase.auth.signInWithPassword({ email, password }))}>Sign in</button>
-    <button onClick={() => run(() => supabase.auth.signUp({ email, password, options: { data: { full_name: name.trim() || null } } }))}>Create account</button>
-    <p role="status">{msg}</p></div>);
+    <button type="submit">Sign in</button>
+    <button type="button" onClick={() => run(() => supabase.auth.signUp({ email, password, options: { data: { full_name: name.trim() || null } } }))}>Create account</button>
+    <p role="status">{msg}</p></form>);
   return (<><div className="sheet grid gap-3"><h1>Your account</h1>
     <p>Signed in as {user.email}</p>
     <button onClick={signOut}>Sign out</button></div>

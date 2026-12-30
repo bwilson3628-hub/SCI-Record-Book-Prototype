@@ -1,21 +1,20 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { plan, prepare } from '../lib/planner';
+import { useChoices, Choices, CrossedOff, full } from './Choices';
 const LEVELS = ['Copper', 'Bronze', 'Silver', 'Gold', 'Diamond'];
-const full = s => `${s.name}${s.listing && ` (${s.listing})`}`;
 
 export default function Plan({ goals }) {
-  const [excluded, setExcluded] = useState(new Map());
+  const hold = useChoices(), { kept, excluded } = hold;
   const ready = useMemo(() => goals.map(prepare), [goals]);
   const [result, setResult] = useState(null);
   // large Diamond goals can take several seconds, so let "Working" appear first
   useEffect(() => {
     setResult(null);
-    const wait = setTimeout(() => setResult(plan(ready, new Set(excluded.keys()))), 50);
+    const wait = setTimeout(() => setResult(plan(ready, new Set(excluded.keys()), [...kept.values()])), 50);
     return () => clearTimeout(wait);
-  }, [ready, excluded]);
+  }, [ready, excluded, kept]);
   const names = ready.map(g => g.tiered ? `${g.name}, ${LEVELS[g.level - 1]}` : g.name);
-  const skip = s => setExcluded(new Map(excluded).set(s.id, full(s)));
   const country = s => [...new Set(ready.flatMap(g => g.lines).filter(l => l.countries && l.species.some(x => x.id === s.id)).flatMap(l => l.countries))];
   const number = p => result.items.findIndex(i => i.pick.id === p.id) + 1;
   if (!result) return <p role="status">Working out the shortest list…</p>;
@@ -36,13 +35,8 @@ export default function Plan({ goals }) {
       <section key={pick.id} className="sheet">
         <h3 className="font-bold">{i + 1}. {full(pick)}</h3>
         <p className="text-sm">Counts toward {counts.length > 1 ? 'both goals' : names[counts[0]]}{country(pick).length > 0 && `. Must be taken in: ${country(pick).join(', ')}`}</p>
-        {choices.length > 1 ? <details><summary>Or any one of {choices.length - 1} others</summary>
-          <ul>{choices.map(s => <li key={s.id} className="flex justify-between gap-2 border-b border-dotted border-[#5c6650] py-1">
-            <span>{full(s)}</span><button className="print:hidden" onClick={() => skip(s)}>Cross off</button></li>)}</ul></details>
-          : <button className="print:hidden" onClick={() => skip(pick)}>Cross off</button>}
+        <Choices pick={pick} choices={choices} hold={hold} />
       </section>))}
-    {excluded.size > 0 && <section className="sheet print:hidden"><h3 className="font-bold">Crossed off</h3>
-      <ul>{[...excluded].map(([id, name]) => <li key={id} className="flex justify-between gap-2 py-1"><span>{name}</span>
-        <button onClick={() => { const m = new Map(excluded); m.delete(id); setExcluded(m); }}>Restore</button></li>)}</ul></section>}
+    <CrossedOff hold={hold} />
   </>);
 }
